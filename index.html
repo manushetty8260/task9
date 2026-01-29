@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Registration Form - Client-side Validation</title>
+	<style>
+		:root{
+			--accent-1: #7b5cff;
+			--accent-2: #00d4ff;
+			--danger: #ff4d6d;
+			--success: #00c48c;
+			--muted: #6b6b6b;
+			--glass: rgba(255,255,255,0.7);
+		}
+
+		*{box-sizing:border-box}
+		body{font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:radial-gradient(1200px 400px at 10% 10%, rgba(123,92,255,.12), transparent), radial-gradient(900px 300px at 95% 90%, rgba(0,212,255,.08), transparent), linear-gradient(180deg,#fbfdff,#f7f8ff)}
+
+		.card{width:100%;max-width:560px;background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,255,0.75));backdrop-filter: blur(6px);padding:30px;border-radius:14px;box-shadow:0 12px 40px rgba(20,20,40,.12);position:relative;overflow:hidden}
+
+		.card:before{content:"";position:absolute;right:-120px;top:-60px;width:260px;height:260px;background:conic-gradient(from 120deg,var(--accent-1),var(--accent-2));opacity:.06;transform:rotate(20deg);filter:blur(18px)}
+
+		h1{margin:0 0 12px;font-size:20px;color:#111}
+		form{display:grid;gap:14px}
+		.input-group{display:flex;flex-direction:column}
+		label{font-size:13px;margin-bottom:6px;color:#333}
+
+		input{padding:12px 14px;border:1px solid rgba(34,34,60,.07);border-radius:10px;font-size:14px;outline:none;transition:border-color .18s,box-shadow .18s,transform .08s;background:linear-gradient(180deg,white,var(--glass));}
+		input:focus{box-shadow:0 8px 30px rgba(123,92,255,.06);border-image:linear-gradient(90deg,var(--accent-1),var(--accent-2)) 1;border-color:transparent;transform:translateY(-1px)}
+
+		.error-text{color:var(--danger);font-size:12px;margin-top:6px;min-height:16px}
+		.success-text{color:var(--success);font-size:13px}
+		.invalid{border-color:var(--danger)!important;box-shadow:0 6px 18px rgba(255,77,109,.06)!important}
+		.valid{border-color:var(--success)!important}
+
+		.pw-meter{height:8px;background:linear-gradient(90deg,rgba(0,0,0,.03),rgba(0,0,0,.02));border-radius:6px;overflow:hidden;margin-top:8px}
+		.pw-meter > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent-1),var(--accent-2));transition:width .25s}
+
+		.btn{display:inline-block;padding:10px 16px;background:linear-gradient(90deg,var(--accent-1),var(--accent-2));color:white;border-radius:12px;border:0;font-weight:700;cursor:pointer;box-shadow:0 8px 20px rgba(123,92,255,.12);transition:transform .12s,box-shadow .12s}
+		.btn:active{transform:translateY(1px);box-shadow:0 6px 16px rgba(123,92,255,.10)}
+
+		.note{font-size:13px;color:var(--muted)}
+		.status{padding:10px;border-radius:8px;background:linear-gradient(90deg,rgba(0,196,140,.08),rgba(34,34,40,.02));color:var(--success);font-weight:600;display:none}
+		.status.show{display:block}
+	</style>
+</head>
+<body>
+	<main class="card">
+		<h1>Register an account</h1>
+		<div id="status" class="status">Registration successful. (Demo only)</div>
+		<form id="regForm" novalidate>
+			<div class="input-group">
+				<label for="fullname">Full name</label>
+				<input id="fullname" name="fullname" type="text" autocomplete="name" />
+				<div class="error-text" id="fullname-error"></div>
+			</div>
+
+			<div class="input-group">
+				<label for="email">Email address</label>
+				<input id="email" name="email" type="email" autocomplete="email" />
+				<div class="error-text" id="email-error"></div>
+			</div>
+
+			<div class="input-group">
+				<label for="password">Password</label>
+				<input id="password" name="password" type="password" autocomplete="new-password" />
+				<div class="pw-meter" aria-hidden="true"><i id="pw-bar"></i></div>
+				<div class="error-text" id="password-error"></div>
+			</div>
+
+			<div class="input-group">
+				<label for="confirm">Confirm password</label>
+				<input id="confirm" name="confirm" type="password" autocomplete="new-password" />
+				<div class="error-text" id="confirm-error"></div>
+			</div>
+
+			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+				<div class="note">All fields required. Password must be 8+ chars.</div>
+				<button type="submit" class="btn">Submit</button>
+			</div>
+		</form>
+	</main>
+
+	<script>
+		const form = document.getElementById('regForm');
+		const status = document.getElementById('status');
+		const fullname = document.getElementById('fullname');
+		const email = document.getElementById('email');
+		const password = document.getElementById('password');
+		const confirm = document.getElementById('confirm');
+		const pwBar = document.getElementById('pw-bar');
+
+		const validators = {
+			fullname: value => {
+				if(!value.trim()) return 'Full name is required.';
+				if(!/^[A-Za-z\s]{2,}$/.test(value.trim())) return 'Enter a valid name (letters and spaces only).';
+				return '';
+			},
+			email: value => {
+				if(!value.trim()) return 'Email is required.';
+				const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+				if(!re.test(value)) return 'Enter a valid email address.';
+				return '';
+			},
+			password: value => {
+				if(!value) return 'Password is required.';
+				const checks = [/.{8,}/, /[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/];
+				const passed = checks.reduce((n, rx) => n + (rx.test(value) ? 1 : 0), 0);
+				if(passed < 3) return 'Password is weak. Use 8+ chars, mix letters, numbers, symbols.';
+				return '';
+			},
+			confirm: value => {
+				if(!value) return 'Please confirm your password.';
+				if(value !== password.value) return 'Passwords do not match.';
+				return '';
+			}
+		};
+
+		function setState(inputEl, errorMessage){
+			const errEl = document.getElementById(inputEl.id + '-error');
+			if(errorMessage){
+				inputEl.classList.remove('valid');
+				inputEl.classList.add('invalid');
+				errEl.textContent = errorMessage;
+			} else {
+				inputEl.classList.remove('invalid');
+				inputEl.classList.add('valid');
+				errEl.textContent = '';
+			}
+		}
+
+		function validateField(field){
+			const fn = validators[field];
+			if(!fn) return true;
+			const inputEl = ({fullname, email, password, confirm})[field];
+			const msg = fn(inputEl.value);
+			setState(inputEl, msg);
+			return !msg;
+		}
+
+		function updatePwMeter(){
+			const val = password.value;
+			const checks = [/.{8,}/, /[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/];
+			const passed = checks.reduce((n, rx) => n + (rx.test(val) ? 1 : 0), 0);
+			const pct = Math.min(100, (passed / checks.length) * 100);
+			pwBar.style.width = pct + '%';
+			if(pct < 40) pwBar.style.background = '#ff6b6b';
+			else if(pct < 80) pwBar.style.background = '#ffd166';
+			else pwBar.style.background = '#2ecc71';
+		}
+
+		fullname.addEventListener('blur', ()=> validateField('fullname'));
+		fullname.addEventListener('keyup', ()=> validateField('fullname'));
+
+		email.addEventListener('blur', ()=> validateField('email'));
+		email.addEventListener('keyup', ()=> validateField('email'));
+
+		password.addEventListener('keyup', ()=>{ updatePwMeter(); validateField('password'); });
+		password.addEventListener('blur', ()=>{ updatePwMeter(); validateField('password'); });
+
+		confirm.addEventListener('keyup', ()=> validateField('confirm'));
+		confirm.addEventListener('blur', ()=> validateField('confirm'));
+
+		form.addEventListener('submit', e => {
+			e.preventDefault();
+			status.classList.remove('show');
+			const fields = ['fullname','email','password','confirm'];
+			const results = fields.map(f => validateField(f));
+			if(results.every(Boolean)){
+				status.classList.add('show');
+				form.reset();
+				pwBar.style.width = '0%';
+				document.querySelectorAll('input').forEach(i=>i.classList.remove('valid'));
+			}
+		});
+	</script>
+</body>
+</html>
+
